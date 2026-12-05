@@ -34,12 +34,12 @@ CREATE TABLE IF NOT EXISTS photo_orders (
     chat_id INTEGER NOT NULL,
     order_id TEXT NOT NULL,
     location_id TEXT NOT NULL DEFAULT '',
-    state_code TEXT,           -- NULL until dm knows the order
+    state_code TEXT,
     state_text TEXT,
     description TEXT,
     store TEXT,
     created_at TEXT NOT NULL,
-    changed_at TEXT NOT NULL,  -- last state change (or creation)
+    changed_at TEXT NOT NULL,
     PRIMARY KEY (chat_id, order_id, location_id)
 );
 """
@@ -54,6 +54,7 @@ def _connect() -> sqlite3.Connection:
 
 
 def init_db():
+    """Create the tables and migrate older database layouts."""
     with contextlib.closing(_connect()) as conn:
         conn.executescript(SCHEMA)
         with conn:
@@ -126,6 +127,7 @@ def add_store(chat_id: int, store_id: str, store_name: str) -> bool:
 
 
 def remove_store(chat_id: int, store_id: str) -> bool:
+    """Remove a store and its states from the chat; return False if it was not there."""
     with contextlib.closing(_connect()) as conn, conn:
         conn.execute(
             "DELETE FROM subscription_status WHERE chat_id=? AND store_id=?",
@@ -138,6 +140,7 @@ def remove_store(chat_id: int, store_id: str) -> bool:
 
 
 def get_stores(chat_id: int) -> list[sqlite3.Row]:
+    """Return the chat's stores sorted by name."""
     with contextlib.closing(_connect()) as conn:
         return conn.execute(
             "SELECT store_id, store_name FROM chat_stores WHERE chat_id=? ORDER BY store_name",
@@ -146,6 +149,7 @@ def get_stores(chat_id: int) -> list[sqlite3.Row]:
 
 
 def has_store(chat_id: int, store_id: str) -> bool:
+    """Return whether the chat has this store."""
     with contextlib.closing(_connect()) as conn:
         row = conn.execute(
             "SELECT 1 FROM chat_stores WHERE chat_id=? AND store_id=?", (chat_id, store_id)
@@ -154,6 +158,7 @@ def has_store(chat_id: int, store_id: str) -> bool:
 
 
 def count_stores(chat_id: int) -> int:
+    """Return the number of stores of the chat."""
     with contextlib.closing(_connect()) as conn:
         row = conn.execute(
             "SELECT COUNT(*) AS n FROM chat_stores WHERE chat_id=?", (chat_id,)
@@ -162,7 +167,7 @@ def count_stores(chat_id: int) -> int:
 
 
 def add_subscription(chat_id: int, dan: int, name: str) -> bool:
-    """Returns False if the subscription already existed.
+    """Subscribe the chat to a product; return False if it already was.
 
     Empty status rows are created for each of the chat's stores; they are
     filled by the initial check or seeded silently by the next poll.
@@ -183,6 +188,7 @@ def add_subscription(chat_id: int, dan: int, name: str) -> bool:
 
 
 def subscription_name(chat_id: int, dan: int) -> str | None:
+    """Return the product name of a subscription, or None if there is none."""
     with contextlib.closing(_connect()) as conn:
         row = conn.execute(
             "SELECT name FROM subscriptions WHERE chat_id=? AND dan=?", (chat_id, dan)
@@ -191,6 +197,7 @@ def subscription_name(chat_id: int, dan: int) -> str | None:
 
 
 def has_subscription(chat_id: int, dan: int) -> bool:
+    """Return whether the chat watches this product."""
     with contextlib.closing(_connect()) as conn:
         row = conn.execute(
             "SELECT 1 FROM subscriptions WHERE chat_id=? AND dan=?", (chat_id, dan)
@@ -199,6 +206,7 @@ def has_subscription(chat_id: int, dan: int) -> bool:
 
 
 def count_subscriptions(chat_id: int) -> int:
+    """Return the number of products the chat watches."""
     with contextlib.closing(_connect()) as conn:
         row = conn.execute(
             "SELECT COUNT(*) AS n FROM subscriptions WHERE chat_id=?", (chat_id,)
@@ -216,6 +224,7 @@ def delete_chat(chat_id: int):
 
 
 def remove_subscription(chat_id: int, dan: int) -> bool:
+    """Remove a subscription and its states; return False if it was not there."""
     with contextlib.closing(_connect()) as conn, conn:
         conn.execute(
             "DELETE FROM subscription_status WHERE chat_id=? AND dan=?", (chat_id, dan)
@@ -227,6 +236,7 @@ def remove_subscription(chat_id: int, dan: int) -> bool:
 
 
 def list_subscriptions(chat_id: int) -> list[sqlite3.Row]:
+    """Return the chat's subscriptions sorted by product name."""
     with contextlib.closing(_connect()) as conn:
         return conn.execute(
             "SELECT dan, name FROM subscriptions WHERE chat_id=? ORDER BY name",
@@ -270,6 +280,7 @@ def subscriptions_by_store() -> dict[str, list[sqlite3.Row]]:
 
 
 def update_status(chat_id: int, dan: int, store_id: str, available: bool | None, stock: int | None):
+    """Store the availability of a product at a store, without a compare-and-swap check."""
     with contextlib.closing(_connect()) as conn, conn:
         conn.execute(
             "UPDATE subscription_status SET last_available=?, last_stock=?, updated_at=? "
@@ -323,7 +334,7 @@ def _now() -> str:
 
 
 def add_photo_order(chat_id: int, ref: OrderRef) -> bool:
-    """Returns False if the chat already tracks this order."""
+    """Start tracking a photo order; return False if the chat already tracks it."""
     now = _now()
     with contextlib.closing(_connect()) as conn, conn:
         cursor = conn.execute(
@@ -335,6 +346,7 @@ def add_photo_order(chat_id: int, ref: OrderRef) -> bool:
 
 
 def remove_photo_order(chat_id: int, ref: OrderRef) -> bool:
+    """Stop tracking a photo order; return False if the chat did not track it."""
     with contextlib.closing(_connect()) as conn, conn:
         cursor = conn.execute(
             "DELETE FROM photo_orders WHERE chat_id=? AND order_id=? AND location_id=?",
@@ -344,12 +356,14 @@ def remove_photo_order(chat_id: int, ref: OrderRef) -> bool:
 
 
 def count_photo_orders(chat_id: int) -> int:
+    """Return the number of photo orders the chat tracks."""
     with contextlib.closing(_connect()) as conn:
         row = conn.execute("SELECT COUNT(*) AS n FROM photo_orders WHERE chat_id=?", (chat_id,)).fetchone()
     return row["n"]
 
 
 def list_photo_orders(chat_id: int) -> list[sqlite3.Row]:
+    """Return the chat's photo orders, oldest first."""
     with contextlib.closing(_connect()) as conn:
         return conn.execute(
             "SELECT * FROM photo_orders WHERE chat_id=? ORDER BY created_at, order_id", (chat_id,)
@@ -357,6 +371,7 @@ def list_photo_orders(chat_id: int) -> list[sqlite3.Row]:
 
 
 def all_photo_orders() -> list[sqlite3.Row]:
+    """Return the photo orders of all chats."""
     with contextlib.closing(_connect()) as conn:
         return conn.execute("SELECT * FROM photo_orders ORDER BY order_id, location_id").fetchall()
 

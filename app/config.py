@@ -1,3 +1,5 @@
+"""Read the configuration from environment variables and define the service URLs."""
+
 import os
 
 
@@ -24,12 +26,12 @@ DM_PRODUCT_SEARCH_URL = "https://product-search.services.dmtech.com/de/search"
 DM_STORE_BBOX_URL = "https://store-data-service.services.dmtech.com/stores/bbox/{nw_lat},{nw_lon},{se_lat},{se_lon}"
 DM_STORE_ITEM_URL = "https://store-data-service.services.dmtech.com/stores/item/{store_id}"
 
-# dm photo order status (CEWE "spot" API behind foto.dm.de/service/auftragsstatus.html)
 PHOTO_ORDER_API_URL = "https://spot.photoprintit.com/spotapi/orderInfo/{path}"
 PHOTO_ORDER_PAGE_URL = (
     "https://foto.dm.de/service/auftragsstatus.html#/?orderid={order_id}&locationid={location_id}"
 )
-PHOTO_ORDER_CONFIG = "1320"  # dm Germany's key account at CEWE
+PHOTO_ORDER_CONFIG = "1320"
+"""dm Germany's account at CEWE, whose spot API serves foto.dm.de's order status page."""
 
 # Geocoding (PLZ/city -> coordinates) via OpenStreetMap Nominatim
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
@@ -67,14 +69,12 @@ MAX_STORES_PER_CHAT = _env_int("MAX_STORES_PER_CHAT", 5)
 # dm article numbers are far below this; the bound also guards against SQLite
 # 64-bit INTEGER overflow from a forged/oversized value.
 MAX_DAN = 10**10
-# Max photo orders a single chat may track.
 MAX_PHOTO_ORDERS_PER_CHAT = _env_int("MAX_PHOTO_ORDERS_PER_CHAT", 10)
-# A photo order dm doesn't know yet (new orders take hours to show up) is
-# dropped after this many days.
+"""Maximum number of photo orders one chat may track."""
 PHOTO_ORDER_NOT_FOUND_DAYS = _env_int("PHOTO_ORDER_NOT_FOUND_DAYS", 3)
-# Safety net for orders that never reach a final state (e.g. a pickup that is
-# never recorded): stop tracking after this many days without a change.
+"""Days to keep asking dm about an order number it doesn't know; new orders take hours to appear."""
 PHOTO_ORDER_IDLE_DAYS = _env_int("PHOTO_ORDER_IDLE_DAYS", 30)
+"""Days without a state change after which an order is dropped, for pickups dm never records."""
 # In-memory product-name cache (dan -> name), bounded to avoid unbounded growth.
 MAX_TITLE_CACHE = 1000
 # Optional allowlist of Telegram chat IDs (comma-separated). Empty = open to everyone.

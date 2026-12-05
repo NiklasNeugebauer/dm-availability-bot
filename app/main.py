@@ -31,13 +31,13 @@ logger = logging.getLogger(__name__)
 
 
 BOT_COMMANDS = [
-    BotCommand("store", "dm-Markt hinzufügen (PLZ oder Stadt) oder Märkte verwalten"),
+    BotCommand("store", "dm-Markt per PLZ oder Stadt hinzufügen, Märkte verwalten"),
     BotCommand("search", "dm-Produkte suchen"),
-    BotCommand("subscribe", "ein Produkt per DAN abonnieren"),
-    BotCommand("unsubscribe", "ein Produkt nicht mehr beobachten"),
-    BotCommand("list", "deine Abos und ihr Status"),
+    BotCommand("subscribe", "Produkt per DAN beobachten"),
+    BotCommand("unsubscribe", "Produkt nicht mehr beobachten"),
+    BotCommand("list", "deine Beobachtungen und Fotoaufträge mit Status"),
     BotCommand("check", "Verfügbarkeit und Fotoaufträge jetzt prüfen"),
-    BotCommand("foto", "einen dm-Fotoauftrag verfolgen oder deine Aufträge anzeigen"),
+    BotCommand("foto", "dm-Fotoauftrag verfolgen, Fotoaufträge anzeigen"),
     BotCommand("help", "Hilfe anzeigen"),
 ]
 
@@ -56,6 +56,7 @@ async def _post_shutdown(application: Application):
 
 
 def main():
+    """Start the bot: set up storage, handlers and the poll job, then poll Telegram."""
     if not TELEGRAM_BOT_TOKEN:
         raise SystemExit("TELEGRAM_BOT_TOKEN is not set. Get a token from @BotFather and export it.")
 

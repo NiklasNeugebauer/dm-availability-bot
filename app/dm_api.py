@@ -36,17 +36,22 @@ STOCK_RE = re.compile(r"\((\d+)\)")
 
 @dataclass
 class Product:
+    """A dm product from the product search."""
+
     dan: int
     brand: str
     title: str
 
     @property
     def name(self) -> str:
+        """Return brand and title, as dm shows them."""
         return f"{self.brand} {self.title}".strip()
 
 
 @dataclass
 class Store:
+    """A dm store with address and coordinates."""
+
     store_id: str
     street: str
     zip: str
@@ -57,13 +62,20 @@ class Store:
 
     @property
     def name(self) -> str:
+        """Return the address on one line."""
         return f"{self.street}, {self.zip} {self.city}"
 
 
 @dataclass
 class Availability:
+    """Availability of one product at one store and online.
+
+    Attributes:
+        store_available: None if the response has no store information.
+    """
+
     dan: int
-    store_available: bool | None  # None = no store information in response
+    store_available: bool | None
     store_stock: int | None
     online_available: bool | None
 
@@ -101,6 +113,7 @@ def bbox_around(lat: float, lon: float, radius_km: float) -> tuple[float, float,
 
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Return the great-circle distance between two points in kilometers."""
     phi1, phi2 = math.radians(lat1), math.radians(lat2)
     dphi = math.radians(lat2 - lat1)
     dlam = math.radians(lon2 - lon1)
@@ -136,6 +149,7 @@ class DmApi:
     """Rate-limited async client for dm services."""
 
     def __init__(self):
+        """Create a client; the HTTP connection opens on the first request."""
         self._client: httpx.AsyncClient | None = None
         self._lock = asyncio.Lock()
         self._last_request = 0.0
@@ -150,6 +164,7 @@ class DmApi:
         return self._client
 
     async def aclose(self):
+        """Close the HTTP connection."""
         if self._client and not self._client.is_closed:
             await self._client.aclose()
 
@@ -164,6 +179,7 @@ class DmApi:
         return response.json()
 
     async def search_products(self, query: str, page_size: int = SEARCH_PAGE_SIZE) -> list[Product]:
+        """Return products matching the query; entries without a valid DAN are skipped."""
         data = await self._get_json(DM_PRODUCT_SEARCH_URL, params={"query": query, "pageSize": page_size})
         products = []
         for item in data.get("products", []):
@@ -196,7 +212,7 @@ class DmApi:
         return result
 
     async def find_stores(self, lat: float, lon: float, radius_km: float) -> list[Store]:
-        """dm stores around a point, sorted by distance."""
+        """Return dm stores around a point, sorted by distance."""
         nw_lat, nw_lon, se_lat, se_lon = bbox_around(lat, lon, radius_km)
         url = DM_STORE_BBOX_URL.format(nw_lat=nw_lat, nw_lon=nw_lon, se_lat=se_lat, se_lon=se_lon)
         data = await self._get_json(url)
@@ -209,6 +225,7 @@ class DmApi:
         return stores[:MAX_STORE_RESULTS]
 
     async def get_store(self, store_id: str) -> Store | None:
+        """Return the store with this ID, or None if the response is malformed."""
         data = await self._get_json(DM_STORE_ITEM_URL.format(store_id=store_id))
         return _parse_store(data)
 

@@ -224,7 +224,7 @@ class TestCommands:
     async def test_store_not_geocodable(self):
         update, rec = make_message_update()
         await bot.cmd_store(update, make_ctx(HandlerApi(geo=None), args=["nirgendwo"]))
-        assert any("konnte nicht gefunden werden" in t for t in rec.texts)
+        assert any("konnte ich nicht finden" in t for t in rec.texts)
 
     async def test_store_no_args_shows_usage_when_empty(self):
         update, rec = make_message_update()
@@ -250,7 +250,7 @@ class TestCommands:
         await bot.cmd_list(update, make_ctx(HandlerApi()))
         text = rec.texts[-1]
         assert "📍 Herne" in text and "📍 Bochum" in text
-        assert "✅ verfügbar (3x)" in text and "❓ noch nicht geprüft" in text
+        assert "✅ verfügbar, 3 Stück" in text and "❓ noch nicht geprüft" in text
         # One unsubscribe button per product, not per store.
         assert len(rec.markups[-1].inline_keyboard) == 1
 
@@ -287,7 +287,7 @@ class TestCommands:
     async def test_list_empty(self):
         update, rec = make_message_update()
         await bot.cmd_list(update, make_ctx(HandlerApi()))
-        assert any("Noch keine Abos" in t for t in rec.texts)
+        assert any("Du beobachtest noch nichts" in t for t in rec.texts)
 
 
 def status_error(code: int) -> httpx.HTTPStatusError:
@@ -338,7 +338,7 @@ class TestDescribeError:
         assert "später erneut" not in text
 
     def test_names_the_service(self):
-        assert bot.describe_error(httpx.ConnectError("boom"), bot.GEOCODER).startswith(bot.GEOCODER)
+        assert bot.describe_error(httpx.ConnectError("boom"), bot.GEOCODER).startswith(f"⚠️ {bot.GEOCODER}")
 
 
 class TestHandlerErrors:
@@ -372,7 +372,7 @@ class TestHandlerErrors:
         ctx.application.bot_data["titles"] = {100: "Zahnpasta"}
         await bot._subscribe(update, ctx, 1, 100)
         assert storage.has_subscription(1, 100)
-        assert "Herne — Abruf fehlgeschlagen" in rec.texts[0]
+        assert "Herne: Abruf fehlgeschlagen" in rec.texts[0]
         assert "HTTP 404" in rec.texts[0]
 
     async def test_list_flags_stale_state_during_outage(self):

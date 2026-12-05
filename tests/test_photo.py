@@ -12,7 +12,6 @@ from app import bot, storage
 from app.config import OUTAGE_NOTIFY_AFTER_CYCLES
 from app.photo import OrderRef, OrderRefError, format_store, parse_order_ref, parse_order_status
 
-# Shape of a real spot API answer (store pickup order, shortened).
 FOUND = {
     "summaryStateCode": "SHIPPED",
     "summaryDate": "2026-12-04",
@@ -115,7 +114,7 @@ class TestStorage:
         assert storage.count_photo_orders(1) == 1
         status = parse_order_status(FOUND)
         assert storage.update_photo_order(1, REF, status, expected=None)
-        assert not storage.update_photo_order(1, REF, status, expected=None)  # state moved on
+        assert not storage.update_photo_order(1, REF, status, expected=None)
         assert storage.list_photo_orders(1)[0]["state_code"] == "SHIPPED"
         assert storage.remove_photo_order(1, REF)
         assert storage.count_photo_orders(1) == 0
@@ -126,12 +125,9 @@ class TestStorage:
         assert storage.count_photo_orders(1) == 0
 
 
-# --- handlers ---------------------------------------------------------------
-
-
 class PhotoApi:
     def __init__(self, *responses):
-        self.responses = list(responses)  # dict answers or exceptions, consumed in order
+        self.responses = list(responses)
         self.calls: list[OrderRef] = []
 
     async def get_photo_order(self, ref):
@@ -176,7 +172,7 @@ class TestFotoCommand:
         assert "verfolge" in rec.texts[0] and "Abholung" in rec.texts[0]
         assert "📍 Marktallee 38, 48165 Münster" in rec.texts[0]
         assert row["store"] == "Marktallee 38, 48165 Münster"
-        assert REF.page_url.replace("&", "&amp;") in rec.texts[0]  # HTML link to dm
+        assert REF.page_url.replace("&", "&amp;") in rec.texts[0]
         assert rec.kwargs[0]["parse_mode"] == "HTML"
 
     async def test_add_by_link_and_bare_message(self):
@@ -238,7 +234,7 @@ class TestFotoCommand:
         )
         await bot.on_callback(SimpleNamespace(callback_query=query), make_ctx(PhotoApi(FOUND)))
         assert storage.count_photo_orders(1) == 0
-        assert "nicht mehr verfolgt" in cb_rec.texts[0]
+        assert "verfolge Fotoauftrag 528714-455046 nicht mehr" in cb_rec.texts[0]
 
     async def test_list_command_shows_photo_orders_without_products(self):
         storage.add_photo_order(1, REF)
@@ -254,10 +250,7 @@ class TestFotoCommand:
         await bot.cmd_check(update, make_ctx(PhotoApi(answer("DELIVERED", "Abholbereit"))))
         assert "Abholbereit" in rec.texts[0]
         assert storage.list_photo_orders(1)[0]["state_code"] == "DELIVERED"
-        assert len(rec.texts) == 1  # no "nothing to check" without products
-
-
-# --- periodic job -----------------------------------------------------------
+        assert len(rec.texts) == 1
 
 
 class FakeBot:
@@ -390,7 +383,7 @@ def test_migration_adds_store_column(tmp_path, monkeypatch):
         )
     monkeypatch.setattr("app.config.DB_PATH", str(db))
     storage.init_db()
-    storage.init_db()  # idempotent
+    storage.init_db()
     storage.add_photo_order(1, REF)
     assert storage.update_photo_order(1, REF, parse_order_status(FOUND), expected=None)
     assert storage.list_photo_orders(1)[0]["store"] == "Marktallee 38, 48165 Münster"

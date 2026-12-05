@@ -68,7 +68,7 @@ class TestTransition:
 class TestStatusLine:
     def test_in_stock(self):
         line = status_line("Zahnpasta", Availability(1, True, 11, True))
-        assert "✅" in line and "11x" in line
+        assert "✅" in line and "11 Stück" in line
 
     def test_out_of_stock(self):
         assert "❌" in status_line("Zahnpasta", Availability(1, False, None, True))
@@ -77,8 +77,8 @@ class TestStatusLine:
         assert "❓" in status_line("Zahnpasta", None)
 
     def test_online_suffix(self):
-        assert "online verfügbar" in status_line("Z", Availability(1, False, None, True))
-        assert "online verfügbar" not in status_line("Z", Availability(1, False, None, False))
+        assert "online bestellbar" in status_line("Z", Availability(1, False, None, True))
+        assert "online bestellbar" not in status_line("Z", Availability(1, False, None, False))
 
 
 class FakeApi:
@@ -150,7 +150,7 @@ class TestCheckAllSubscriptions:
         assert len(context.bot.messages) == 1
         chat_id, text = context.bot.messages[0]
         assert chat_id == 1
-        assert "Zahnpasta" in text and "wieder verfügbar" in text and "11x" in text
+        assert "Zahnpasta" in text and "wieder verfügbar" in text and "11 Stück" in text
 
         # State was persisted
         rows = {r["dan"]: r for r in storage.list_statuses(1)}
