@@ -139,8 +139,8 @@ HELP_TEXT = (
     "/unsubscribe <DAN> — ein Produkt nicht mehr beobachten\n"
     "/list — deine Abos und ihr aktueller Status\n"
     "/check — Verfügbarkeit und Fotoaufträge jetzt prüfen\n"
-    "/foto <Link oder Auftragsnummer> — einen dm-Fotoauftrag verfolgen "
-    "(oder schick mir einfach den Link zur Auftragsstatus-Seite)\n"
+    "/foto <Link oder Auftragsnummer> — einen dm-Fotoauftrag verfolgen. "
+    "Ein Link zur Auftragsstatus-Seite im Chat reicht auch.\n"
     "/foto — deine Fotoaufträge anzeigen und entfernen\n"
     "/help — diese Nachricht\n\n"
     "Bei Fotoaufträgen melde ich jeden Statuswechsel, bis der Auftrag abgeholt ist."
@@ -377,7 +377,7 @@ async def cmd_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
     photo_orders = storage.list_photo_orders(chat_id)
     if not subscriptions and not photo_orders:
         await update.message.reply_text(
-            "Noch keine Abos. Nutze /search, um Produkte zu finden, oder /foto, um einen Fotoauftrag zu verfolgen."
+            "Noch keine Abos. Mit /search findest du Produkte, mit /foto verfolgst du einen Fotoauftrag."
         )
         return
     e = html.escape
@@ -406,7 +406,7 @@ async def cmd_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if photo_orders:
         if lines:
             lines.append("")
-        lines.append("📸 Fotoaufträge")
+        lines.append("Fotoaufträge:")
         lines += [photo_order_line(row) for row in photo_orders]
         lines.append("Verwalten mit /foto.")
     await update.message.reply_text(
@@ -424,8 +424,8 @@ async def cmd_check(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not stores or not subscriptions:
         if not photo_orders:
             await update.message.reply_text(
-                "Nichts zu prüfen — lege zuerst mit /store einen Markt fest und abonniere mit "
-                "/subscribe Produkte, oder verfolge mit /foto einen Fotoauftrag."
+                "Nichts zu prüfen. Lege mit /store einen Markt fest und abonniere mit /subscribe Produkte. "
+                "Oder verfolge mit /foto einen Fotoauftrag."
             )
         return
     dans = [row["dan"] for row in subscriptions]
@@ -676,8 +676,8 @@ def photo_order_line(row) -> str:
     """One HTML line for a stored photo order."""
     ref = photo_ref(row)
     if row["state_code"] is None:
-        return f"❓ {photo_order_link(ref)} — von dm noch nicht gefunden"
-    line = f"{state_icon(row['state_code'])} {photo_order_link(ref)} — {html.escape(row['state_text'] or '')}"
+        return f"❓ {photo_order_link(ref)}: dm kennt den Auftrag noch nicht"
+    line = f"{state_icon(row['state_code'])} {photo_order_link(ref)}: {html.escape(row['state_text'] or '')}"
     if row["store"]:
         line += f"\n      📍 {html.escape(row['store'])}"
     if row["description"]:
@@ -708,8 +708,8 @@ def _age_days(timestamp: str | None) -> float:
 
 
 FOTO_USAGE = (
-    "Verwendung: /foto <Link oder Auftragsnummer> [Marktnummer], z. B. /foto 123456-123456 — "
-    "oder schick mir einfach den Link zur dm-Auftragsstatus-Seite."
+    "Verwendung: /foto <Link oder Auftragsnummer> [Marktnummer], zum Beispiel /foto 123456-123456. "
+    "Du kannst mir auch den Link zur Auftragsstatus-Seite schicken."
 )
 
 
@@ -720,7 +720,7 @@ async def cmd_foto(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if not orders:
             await update.message.reply_text(FOTO_USAGE)
             return
-        lines = ["📸 Deine Fotoaufträge — tippe 🗑 zum Entfernen:", ""]
+        lines = ["Deine Fotoaufträge. Zum Entfernen tippe auf 🗑:", ""]
         lines += [f"{i}. {photo_order_line(row)}" for i, row in enumerate(orders, start=1)]
         lines += ["", html.escape(FOTO_USAGE)]
         keyboard = _numbered_buttons(
@@ -772,32 +772,33 @@ async def _add_photo_order(update: Update, context: ContextTypes.DEFAULT_TYPE, c
     except Exception as exc:
         logger.exception("Initial photo order check failed for %s", ref.order_id)
         await reply(
-            f"📸 Ich verfolge {photo_order_link(ref)}, konnte den Status aber noch nicht abrufen. "
-            f"{html.escape(describe_error(exc, PHOTO_SERVICE))}\n"
-            "Ich versuche es beim nächsten Durchlauf wieder.",
+            f"Ich verfolge {photo_order_link(ref)}, konnte den Status aber nicht abrufen. "
+            f"{html.escape(error_reason(exc, PHOTO_SERVICE))}\n"
+            f"Ich frage in {config.CHECK_INTERVAL_MINUTES} Minuten wieder nach.",
             **HTML,
         )
         return
     if not status.found:
         await reply(
             f"❓ Zu {photo_order_link(ref)} hat dm nichts gefunden.\n\n"
-            "Entweder ist der Auftrag noch nicht im System angelegt (neue Aufträge erscheinen oft erst "
-            "nach einigen Stunden) oder die Auftragsnummer ist falsch — bitte prüfe sie.\n\n"
-            f"Ich schaue weiter regelmäßig nach und melde mich, sobald er auftaucht. Nach "
-            f"{PHOTO_ORDER_NOT_FOUND_DAYS} Tagen ohne Treffer gebe ich auf. Falsche Nummer? Entfernen mit /foto.",
+            "Entweder ist der Auftrag noch nicht im System angelegt, oder die Auftragsnummer ist falsch. "
+            "Neue Aufträge erscheinen oft erst nach einigen Stunden. Bitte prüfe die Nummer.\n\n"
+            f"Ich frage alle {config.CHECK_INTERVAL_MINUTES} Minuten nach und melde mich, sobald dm den "
+            f"Auftrag kennt. Nach {PHOTO_ORDER_NOT_FOUND_DAYS} Tagen ohne Treffer höre ich auf. "
+            "Eine falsche Nummer entfernst du mit /foto.",
             **HTML,
         )
         return
     if status.state_code in FINAL_STATES:
         storage.remove_photo_order(chat_id, ref)
         await reply(
-            f"{photo_status_text(ref, status)}\n\nDer Auftrag ist bereits abgeschlossen, ich verfolge ihn nicht.",
+            f"{photo_status_text(ref, status)}\n\nDer Auftrag ist bereits abgeschlossen. Ich verfolge ihn nicht.",
             **HTML,
         )
         return
     storage.update_photo_order(chat_id, ref, status, expected=None)
     await reply(
-        f"📸 Ich verfolge den Auftrag und melde mich bei jedem Statuswechsel.\n\n{photo_status_text(ref, status)}",
+        f"Ich verfolge den Auftrag und melde jeden Statuswechsel.\n\n{photo_status_text(ref, status)}",
         **HTML,
     )
 
@@ -805,14 +806,14 @@ async def _add_photo_order(update: Update, context: ContextTypes.DEFAULT_TYPE, c
 async def _check_photo_orders_now(update: Update, context: ContextTypes.DEFAULT_TYPE, orders: list):
     """The photo part of /check: fetch, show and store every order of the chat."""
     chat_id = update.effective_chat.id
-    lines = ["📸 Fotoaufträge"]
+    lines = ["Fotoaufträge:"]
     for row in orders:
         ref = photo_ref(row)
         try:
             status = await get_api(context).get_photo_order(ref)
         except Exception as exc:
             logger.exception("Photo order check failed for %s", ref.order_id)
-            lines.append(f"⚠️ {photo_order_link(ref)} — {html.escape(error_reason(exc, PHOTO_SERVICE))}")
+            lines.append(f"⚠️ {photo_order_link(ref)}: {html.escape(error_reason(exc, PHOTO_SERVICE))}")
             continue
         if not status.found:
             lines.append(photo_order_line(row))
@@ -820,7 +821,7 @@ async def _check_photo_orders_now(update: Update, context: ContextTypes.DEFAULT_
         lines.append(photo_status_text(ref, status))
         if status.state_code in FINAL_STATES:
             storage.remove_photo_order(chat_id, ref)
-            lines.append("Abgeschlossen — ich verfolge den Auftrag nicht mehr.")
+            lines.append("Der Auftrag ist abgeschlossen. Ich verfolge ihn nicht mehr.")
         else:
             storage.update_photo_order(chat_id, ref, status, expected=row["state_code"])
     await update.message.reply_text("\n".join(lines), **HTML)
@@ -877,7 +878,8 @@ async def _process_photo_order(context, row, ref: OrderRef, status: PhotoOrderSt
         if row["state_code"] is None and _age_days(row["created_at"]) >= PHOTO_ORDER_NOT_FOUND_DAYS:
             text = (
                 f"❓ dm kennt {photo_order_link(ref)} auch nach {PHOTO_ORDER_NOT_FOUND_DAYS} Tagen nicht. "
-                "Ich verfolge ihn nicht mehr — bitte prüfe die Nummer und füge ihn mit /foto neu hinzu."
+                "Ich verfolge den Auftrag nicht mehr. Bitte prüfe die Nummer und füge den Auftrag mit /foto "
+                "neu hinzu."
             )
             if await _notify(context, chat_id, text, pruned):
                 storage.remove_photo_order(chat_id, ref)
@@ -888,8 +890,8 @@ async def _process_photo_order(context, row, ref: OrderRef, status: PhotoOrderSt
         if _age_days(row["changed_at"]) >= PHOTO_ORDER_IDLE_DAYS:
             text = (
                 f"{photo_status_text(ref, status)}\n\n"
-                f"Seit {PHOTO_ORDER_IDLE_DAYS} Tagen hat sich nichts mehr getan, ich verfolge den Auftrag "
-                "nicht mehr. Mit /foto kannst du ihn wieder hinzufügen."
+                f"Der Status hat sich seit {PHOTO_ORDER_IDLE_DAYS} Tagen nicht geändert. "
+                "Ich verfolge den Auftrag nicht mehr. Mit /foto fügst du ihn wieder hinzu."
             )
             if await _notify(context, chat_id, text, pruned):
                 storage.remove_photo_order(chat_id, ref)
@@ -897,7 +899,7 @@ async def _process_photo_order(context, row, ref: OrderRef, status: PhotoOrderSt
 
     text = photo_status_text(ref, status)
     if final:
-        text += "\n\nDer Auftrag ist abgeschlossen, ich verfolge ihn nicht mehr."
+        text += "\n\nDer Auftrag ist abgeschlossen. Ich verfolge ihn nicht mehr."
     # Persist only after a successful send, so a failed send is retried next cycle.
     if not await _notify(context, chat_id, text, pruned):
         return
@@ -928,12 +930,13 @@ async def _report_photo_outages(context: ContextTypes.DEFAULT_TYPE, grouped: dic
         if chat_id in failing and chat_id not in warned:
             reasons = " / ".join(dict.fromkeys(failing[chat_id]))
             text = (
-                "⚠️ Ich kann den Status deiner Fotoaufträge seit mehreren Versuchen nicht abrufen.\n"
+                f"⚠️ Der Status deiner Fotoaufträge war {OUTAGE_NOTIFY_AFTER_CYCLES}-mal hintereinander "
+                "nicht abrufbar.\n"
                 f"Grund: {html.escape(reasons)}\n"
-                "Ich melde mich, sobald es wieder funktioniert."
+                "Ich melde mich, sobald der Abruf wieder klappt."
             )
         elif chat_id in warned and chat_id not in unsettled:
-            text = "✅ Der Status deiner Fotoaufträge kann wieder abgerufen werden."
+            text = "✅ Der Abruf deiner Fotoaufträge klappt wieder."
         else:
             continue
         if not await _notify(context, chat_id, text, pruned):

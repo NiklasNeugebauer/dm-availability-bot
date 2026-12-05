@@ -82,7 +82,7 @@ def parse_order_ref(text: str, location: str = "") -> OrderRef:
     if text.lower().startswith(("http://", "https://")):
         url = urlparse(text)
         if url.hostname != "foto.dm.de":
-            raise OrderRefError("Das ist kein Link zur dm-Auftragsstatus-Seite (foto.dm.de).")
+            raise OrderRefError("Der Link führt nicht zur Auftragsstatus-Seite auf foto.dm.de.")
         # The parameters live in the fragment: …/auftragsstatus.html#/?orderid=…&locationid=…
         query = url.fragment.partition("?")[2] or url.query
         params = parse_qs(query)
@@ -94,7 +94,7 @@ def parse_order_ref(text: str, location: str = "") -> OrderRef:
     match = _ORDER_RE.fullmatch(text)
     if match is None:
         raise OrderRefError(
-            "Das ist keine gültige Auftragsnummer. Erlaubt sind 12 Ziffern (z. B. 123456-123456), "
+            "Das ist keine gültige Auftragsnummer. Erlaubt sind 12 Ziffern wie 123456-123456, "
             "8 Ziffern oder 6 Ziffern mit Marktnummer."
         )
     order_id = f"{match[1]}-{match[2]}" if match[1] else text
@@ -106,8 +106,8 @@ def parse_order_ref(text: str, location: str = "") -> OrderRef:
         raise OrderRefError("Die Marktnummer darf nur aus Buchstaben und Ziffern bestehen.")
     if len(order_id) == 6 and not location:
         raise OrderRefError(
-            "Für eine 6-stellige Auftragsnummer brauche ich die Nummer des dm-Marktes "
-            "vom Abholschein, z. B. /foto 123456 1234"
+            "Für eine 6-stellige Auftragsnummer brauche ich die Marktnummer vom Abholschein. "
+            "Beispiel: /foto 123456 1234"
         )
     return OrderRef(order_id, location)
 

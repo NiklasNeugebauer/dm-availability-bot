@@ -6,8 +6,8 @@ stock or sells out. A chat can watch several stores at once — every
 subscribed product is checked at each of them, so you can see where a
 product is available right now.
 
-It also tracks your **dm photo orders** (foto.dm.de) and tells you about
-every status change until the order is picked up.
+It also tracks your dm photo orders from foto.dm.de and sends a message on
+every status change until you pick the order up.
 
 ## How it works
 
@@ -22,7 +22,7 @@ Talk to the bot:
 | `/unsubscribe <DAN>` | Stop watching a product |
 | `/list` | Your subscriptions with current status |
 | `/check` | Check availability and photo orders right now |
-| `/foto <link or order number> [store number]` | Track a dm photo order (or just paste the link to the order status page) |
+| `/foto <link or order number> [store number]` | Track a dm photo order. Pasting the link to the order status page works too. |
 | `/foto` | List your photo orders, remove with one tap |
 | `/help` | Command overview |
 
@@ -34,19 +34,29 @@ store) only records the current state — you are notified on *changes*.
 
 ### Photo orders
 
-Add an order with the link from foto.dm.de's order status page, or with the
-order number: 12 digits (`123456-123456`), 8 digits (online order), or
-6 digits plus the dm store number from the pickup slip. The bot shows the
-current status right away and then sends one message per status change
-(e.g. *in production* → *on its way to the store* → *ready for pickup*), each
-linking to dm's status page.
+Add an order with the link from foto.dm.de's order status page or with the
+order number. The bot accepts three order number formats:
 
-An order stops being tracked when it reaches a final state (picked up,
-cancelled, returned), when dm still doesn't know it after
-`PHOTO_ORDER_NOT_FOUND_DAYS` (default 3 — new orders take a while to show
-up), or when nothing has changed for `PHOTO_ORDER_IDLE_DAYS` (default 30).
-The bot says so in each case. At most `MAX_PHOTO_ORDERS_PER_CHAT` (default 10)
-orders per chat.
+- 12 digits, such as `123456-123456`
+- 8 digits, for online orders
+- 6 digits, plus the store number from the pickup slip
+
+The bot checks the order right away and replies with its current status.
+After that it sends one message per status change, for example when the order
+moves from production to the store. Each message names the pickup store and
+links to dm's order status page.
+
+If dm doesn't know the order number yet, the bot says so. Either the order is
+not in dm's system yet, or the number is wrong.
+
+The bot stops tracking an order and tells you in these cases:
+
+- The order reaches a final state: picked up, cancelled or returned.
+- dm still doesn't know the order after `PHOTO_ORDER_NOT_FOUND_DAYS`, default 3.
+  New orders can take a few hours to appear.
+- The status hasn't changed for `PHOTO_ORDER_IDLE_DAYS`, default 30.
+
+A chat can track up to `MAX_PHOTO_ORDERS_PER_CHAT` orders, default 10.
 
 If the check keeps failing for one of your stores, the bot says so once, with
 the cause, and again when it works — a silent bot means nothing changed.
@@ -62,7 +72,7 @@ www.dm.de uses). They may change without notice — they have before.
 | Store availability | `https://products.dm.de/availability/api/v2/tiles/DE/{dans}?pickupStoreId={storeId}` |
 | Store finder | `https://store-data-service.services.dmtech.com/stores/bbox/{nw},{se}` |
 | Store details | `https://store-data-service.services.dmtech.com/stores/item/{storeId}` |
-| Photo order status | `https://spot.photoprintit.com/spotapi/orderInfo/order?config=1320&fullOrderId=…` (CEWE, behind foto.dm.de) |
+| Photo order status, CEWE's API behind foto.dm.de | `https://spot.photoprintit.com/spotapi/orderInfo/order?config=1320&fullOrderId=…` |
 | Geocoding (PLZ/city) | `https://nominatim.openstreetmap.org/search` |
 
 ### dm server protection

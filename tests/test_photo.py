@@ -359,7 +359,7 @@ class TestPhotoJob:
         backdate("changed_at", 31)
         ctx = job_ctx(PhotoApi(FOUND))
         await bot.check_all_photo_orders(ctx)
-        assert "nichts mehr getan" in ctx.bot.messages[0][1]
+        assert "nicht geändert" in ctx.bot.messages[0][1]
         assert storage.count_photo_orders(1) == 0
 
     async def test_outage_warns_once_and_recovers(self):
