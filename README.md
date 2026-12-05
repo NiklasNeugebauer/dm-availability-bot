@@ -6,6 +6,9 @@ stock or sells out. A chat can watch several stores at once — every
 subscribed product is checked at each of them, so you can see where a
 product is available right now.
 
+It also tracks your **dm photo orders** (foto.dm.de) and tells you about
+every status change until the order is picked up.
+
 ## How it works
 
 Talk to the bot:
@@ -18,7 +21,9 @@ Talk to the bot:
 | `/subscribe <DAN>` | Watch a product by its dm article number |
 | `/unsubscribe <DAN>` | Stop watching a product |
 | `/list` | Your subscriptions with current status |
-| `/check` | Check availability right now |
+| `/check` | Check availability and photo orders right now |
+| `/foto <link or order number> [store number]` | Track a dm photo order (or just paste the link to the order status page) |
+| `/foto` | List your photo orders, remove with one tap |
 | `/help` | Command overview |
 
 A background job polls the dm availability API every `CHECK_INTERVAL_MINUTES`
@@ -26,6 +31,22 @@ A background job polls the dm availability API every `CHECK_INTERVAL_MINUTES`
 available and unavailable — one message per store, so you always know
 *where* it changed. The first check after subscribing (or after adding a
 store) only records the current state — you are notified on *changes*.
+
+### Photo orders
+
+Add an order with the link from foto.dm.de's order status page, or with the
+order number: 12 digits (`123456-123456`), 8 digits (online order), or
+6 digits plus the dm store number from the pickup slip. The bot shows the
+current status right away and then sends one message per status change
+(e.g. *in production* → *on its way to the store* → *ready for pickup*), each
+linking to dm's status page.
+
+An order stops being tracked when it reaches a final state (picked up,
+cancelled, returned), when dm still doesn't know it after
+`PHOTO_ORDER_NOT_FOUND_DAYS` (default 3 — new orders take a while to show
+up), or when nothing has changed for `PHOTO_ORDER_IDLE_DAYS` (default 30).
+The bot says so in each case. At most `MAX_PHOTO_ORDERS_PER_CHAT` (default 10)
+orders per chat.
 
 If the check keeps failing for one of your stores, the bot says so once, with
 the cause, and again when it works — a silent bot means nothing changed.
@@ -41,6 +62,7 @@ www.dm.de uses). They may change without notice — they have before.
 | Store availability | `https://products.dm.de/availability/api/v2/tiles/DE/{dans}?pickupStoreId={storeId}` |
 | Store finder | `https://store-data-service.services.dmtech.com/stores/bbox/{nw},{se}` |
 | Store details | `https://store-data-service.services.dmtech.com/stores/item/{storeId}` |
+| Photo order status | `https://spot.photoprintit.com/spotapi/orderInfo/order?config=1320&fullOrderId=…` (CEWE, behind foto.dm.de) |
 | Geocoding (PLZ/city) | `https://nominatim.openstreetmap.org/search` |
 
 ### dm server protection
@@ -70,8 +92,9 @@ convenience bot, not a scraping farm.
 ```
 app/
   config.py      Environment-based configuration, service URLs
-  dm_api.py      dm API client: search, stores, availability parsing, geocoding
-  storage.py     SQLite: stores per chat + subscriptions + per-store state
+  dm_api.py      dm API client: search, stores, availability parsing, geocoding, photo orders
+  photo.py       Photo order references, status response parsing, state model
+  storage.py     SQLite: stores per chat + subscriptions + per-store state + photo orders
   bot.py         Telegram handlers + periodic availability check
   main.py        Entrypoint: application setup, handler registration, job queue
 tests/

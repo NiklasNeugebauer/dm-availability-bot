@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 import httpx
 
+from app.photo import OrderRef, PhotoOrderStatus, parse_order_status
 from app.config import (
     AVAILABILITY_BATCH_SIZE,
     DM_AVAILABILITY_URL,
@@ -23,6 +24,7 @@ from app.config import (
     DM_STORE_ITEM_URL,
     MAX_STORE_RESULTS,
     NOMINATIM_URL,
+    PHOTO_ORDER_API_URL,
     SEARCH_PAGE_SIZE,
     USER_AGENT,
 )
@@ -209,6 +211,11 @@ class DmApi:
     async def get_store(self, store_id: str) -> Store | None:
         data = await self._get_json(DM_STORE_ITEM_URL.format(store_id=store_id))
         return _parse_store(data)
+
+    async def get_photo_order(self, ref: OrderRef) -> PhotoOrderStatus:
+        """Status of a dm photo order (CEWE spot API, rate-limited like every dm request)."""
+        data = await self._get_json(PHOTO_ORDER_API_URL.format(path=ref.api_path))
+        return parse_order_status(data)
 
     async def geocode(self, query: str) -> tuple[float, float, str] | None:
         """Resolve a German postal code or place name to coordinates."""

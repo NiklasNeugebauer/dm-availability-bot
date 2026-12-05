@@ -19,6 +19,7 @@ from telegram.ext import (
 from app import bot, storage
 from app.config import ALLOWED_CHAT_IDS, CHECK_INTERVAL_MINUTES, TELEGRAM_BOT_TOKEN
 from app.dm_api import DmApi
+from app.photo import PHOTO_LINK_RE
 
 logging.basicConfig(
     level=logging.INFO,
@@ -35,7 +36,8 @@ BOT_COMMANDS = [
     BotCommand("subscribe", "ein Produkt per DAN abonnieren"),
     BotCommand("unsubscribe", "ein Produkt nicht mehr beobachten"),
     BotCommand("list", "deine Abos und ihr Status"),
-    BotCommand("check", "Verfügbarkeit jetzt prüfen"),
+    BotCommand("check", "Verfügbarkeit und Fotoaufträge jetzt prüfen"),
+    BotCommand("foto", "einen dm-Fotoauftrag verfolgen oder deine Aufträge anzeigen"),
     BotCommand("help", "Hilfe anzeigen"),
 ]
 
@@ -43,7 +45,7 @@ BOT_COMMANDS = [
 async def _post_init(application: Application):
     application.bot_data["dm_api"] = DmApi()
     await application.bot.set_my_commands(BOT_COMMANDS)
-    logger.info("Bot started, checking availability every %d min", CHECK_INTERVAL_MINUTES)
+    logger.info("Bot started, checking availability and photo orders every %d min", CHECK_INTERVAL_MINUTES)
 
 
 async def _post_shutdown(application: Application):
@@ -80,15 +82,19 @@ def main():
     application.add_handler(CommandHandler("unsubscribe", bot.cmd_unsubscribe))
     application.add_handler(CommandHandler("list", bot.cmd_list))
     application.add_handler(CommandHandler("check", bot.cmd_check))
+    application.add_handler(CommandHandler("foto", bot.cmd_foto))
     application.add_handler(CallbackQueryHandler(bot.on_callback))
     application.add_handler(MessageHandler(filters.LOCATION, bot.on_location))
+    application.add_handler(
+        MessageHandler(filters.TEXT & ~filters.COMMAND & filters.Regex(PHOTO_LINK_RE), bot.on_photo_link)
+    )
     application.add_error_handler(bot.on_error)
 
     # max_instances=1 (APScheduler's default, made explicit here): if a cycle runs
     # longer than the interval — e.g. many distinct stores at the rate-limited pace —
     # the next run is skipped rather than started concurrently.
     application.job_queue.run_repeating(
-        bot.check_all_subscriptions,
+        bot.poll_cycle,
         interval=CHECK_INTERVAL_MINUTES * 60,
         first=30,
         job_kwargs={"max_instances": 1, "coalesce": True},

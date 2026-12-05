@@ -6,6 +6,7 @@ import sqlite3
 from datetime import datetime, timezone
 
 from app import config
+from app.photo import OrderRef, PhotoOrderStatus
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS chat_stores (
@@ -28,6 +29,17 @@ CREATE TABLE IF NOT EXISTS subscription_status (
     last_stock INTEGER,
     updated_at TEXT,
     PRIMARY KEY (chat_id, dan, store_id)
+);
+CREATE TABLE IF NOT EXISTS photo_orders (
+    chat_id INTEGER NOT NULL,
+    order_id TEXT NOT NULL,
+    location_id TEXT NOT NULL DEFAULT '',
+    state_code TEXT,           -- NULL until dm knows the order
+    state_text TEXT,
+    description TEXT,
+    created_at TEXT NOT NULL,
+    changed_at TEXT NOT NULL,  -- last state change (or creation)
+    PRIMARY KEY (chat_id, order_id, location_id)
 );
 """
 
@@ -191,6 +203,7 @@ def delete_chat(chat_id: int):
         conn.execute("DELETE FROM subscription_status WHERE chat_id=?", (chat_id,))
         conn.execute("DELETE FROM subscriptions WHERE chat_id=?", (chat_id,))
         conn.execute("DELETE FROM chat_stores WHERE chat_id=?", (chat_id,))
+        conn.execute("DELETE FROM photo_orders WHERE chat_id=?", (chat_id,))
 
 
 def remove_subscription(chat_id: int, dan: int) -> bool:
@@ -291,6 +304,69 @@ def update_status_cas(
                 dan,
                 store_id,
                 expected,
+            ),
+        )
+        return cursor.rowcount > 0
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def add_photo_order(chat_id: int, ref: OrderRef) -> bool:
+    """Returns False if the chat already tracks this order."""
+    now = _now()
+    with contextlib.closing(_connect()) as conn, conn:
+        cursor = conn.execute(
+            "INSERT OR IGNORE INTO photo_orders (chat_id, order_id, location_id, created_at, changed_at) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (chat_id, ref.order_id, ref.location_id, now, now),
+        )
+        return cursor.rowcount > 0
+
+
+def remove_photo_order(chat_id: int, ref: OrderRef) -> bool:
+    with contextlib.closing(_connect()) as conn, conn:
+        cursor = conn.execute(
+            "DELETE FROM photo_orders WHERE chat_id=? AND order_id=? AND location_id=?",
+            (chat_id, ref.order_id, ref.location_id),
+        )
+        return cursor.rowcount > 0
+
+
+def count_photo_orders(chat_id: int) -> int:
+    with contextlib.closing(_connect()) as conn:
+        row = conn.execute("SELECT COUNT(*) AS n FROM photo_orders WHERE chat_id=?", (chat_id,)).fetchone()
+    return row["n"]
+
+
+def list_photo_orders(chat_id: int) -> list[sqlite3.Row]:
+    with contextlib.closing(_connect()) as conn:
+        return conn.execute(
+            "SELECT * FROM photo_orders WHERE chat_id=? ORDER BY created_at, order_id", (chat_id,)
+        ).fetchall()
+
+
+def all_photo_orders() -> list[sqlite3.Row]:
+    with contextlib.closing(_connect()) as conn:
+        return conn.execute("SELECT * FROM photo_orders ORDER BY order_id, location_id").fetchall()
+
+
+def update_photo_order(chat_id: int, ref: OrderRef, status: PhotoOrderStatus, expected: str | None) -> bool:
+    """Store a found order's state, compare-and-swap on the previously seen state code.
+
+    ``changed_at`` moves only when the state code changes. Returns True if the
+    row was updated (False if it was removed or changed underneath).
+    """
+    with contextlib.closing(_connect()) as conn, conn:
+        cursor = conn.execute(
+            "UPDATE photo_orders SET state_code=?, state_text=?, description=?, "
+            "  changed_at = CASE WHEN state_code IS ? THEN changed_at ELSE ? END "
+            "WHERE chat_id=? AND order_id=? AND location_id=? AND state_code IS ?",
+            (
+                status.state_code, status.state_text, status.description,
+                status.state_code, _now(),
+                chat_id, ref.order_id, ref.location_id, expected,
             ),
         )
         return cursor.rowcount > 0

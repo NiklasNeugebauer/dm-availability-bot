@@ -17,7 +17,7 @@ class Recorder:
         self.texts: list[str] = []
         self.markups: list = []
 
-    async def reply_text(self, text, reply_markup=None):
+    async def reply_text(self, text, reply_markup=None, **kwargs):
         self.texts.append(text)
         self.markups.append(reply_markup)
 
