@@ -3,7 +3,7 @@
 import contextlib
 import os
 import sqlite3
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from app import config
 from app.photo import OrderRef, PhotoOrderStatus
@@ -71,9 +71,7 @@ def _migrate_legacy(conn: sqlite3.Connection):
     this can never run twice. Existing state carries over to the chat's one
     store, so nobody gets spurious "back in stock" messages after the update.
     """
-    legacy = conn.execute(
-        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='chats'"
-    ).fetchone()
+    legacy = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='chats'").fetchone()
     if legacy is None:
         return
     conn.execute(
@@ -133,9 +131,7 @@ def remove_store(chat_id: int, store_id: str) -> bool:
             "DELETE FROM subscription_status WHERE chat_id=? AND store_id=?",
             (chat_id, store_id),
         )
-        cursor = conn.execute(
-            "DELETE FROM chat_stores WHERE chat_id=? AND store_id=?", (chat_id, store_id)
-        )
+        cursor = conn.execute("DELETE FROM chat_stores WHERE chat_id=? AND store_id=?", (chat_id, store_id))
         return cursor.rowcount > 0
 
 
@@ -160,9 +156,7 @@ def has_store(chat_id: int, store_id: str) -> bool:
 def count_stores(chat_id: int) -> int:
     """Return the number of stores of the chat."""
     with contextlib.closing(_connect()) as conn:
-        row = conn.execute(
-            "SELECT COUNT(*) AS n FROM chat_stores WHERE chat_id=?", (chat_id,)
-        ).fetchone()
+        row = conn.execute("SELECT COUNT(*) AS n FROM chat_stores WHERE chat_id=?", (chat_id,)).fetchone()
     return row["n"]
 
 
@@ -199,18 +193,14 @@ def subscription_name(chat_id: int, dan: int) -> str | None:
 def has_subscription(chat_id: int, dan: int) -> bool:
     """Return whether the chat watches this product."""
     with contextlib.closing(_connect()) as conn:
-        row = conn.execute(
-            "SELECT 1 FROM subscriptions WHERE chat_id=? AND dan=?", (chat_id, dan)
-        ).fetchone()
+        row = conn.execute("SELECT 1 FROM subscriptions WHERE chat_id=? AND dan=?", (chat_id, dan)).fetchone()
     return row is not None
 
 
 def count_subscriptions(chat_id: int) -> int:
     """Return the number of products the chat watches."""
     with contextlib.closing(_connect()) as conn:
-        row = conn.execute(
-            "SELECT COUNT(*) AS n FROM subscriptions WHERE chat_id=?", (chat_id,)
-        ).fetchone()
+        row = conn.execute("SELECT COUNT(*) AS n FROM subscriptions WHERE chat_id=?", (chat_id,)).fetchone()
     return row["n"]
 
 
@@ -226,12 +216,8 @@ def delete_chat(chat_id: int):
 def remove_subscription(chat_id: int, dan: int) -> bool:
     """Remove a subscription and its states; return False if it was not there."""
     with contextlib.closing(_connect()) as conn, conn:
-        conn.execute(
-            "DELETE FROM subscription_status WHERE chat_id=? AND dan=?", (chat_id, dan)
-        )
-        cursor = conn.execute(
-            "DELETE FROM subscriptions WHERE chat_id=? AND dan=?", (chat_id, dan)
-        )
+        conn.execute("DELETE FROM subscription_status WHERE chat_id=? AND dan=?", (chat_id, dan))
+        cursor = conn.execute("DELETE FROM subscriptions WHERE chat_id=? AND dan=?", (chat_id, dan))
         return cursor.rowcount > 0
 
 
@@ -288,7 +274,7 @@ def update_status(chat_id: int, dan: int, store_id: str, available: bool | None,
             (
                 None if available is None else int(available),
                 stock,
-                datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                datetime.now(UTC).isoformat(timespec="seconds"),
                 chat_id,
                 dan,
                 store_id,
@@ -319,7 +305,7 @@ def update_status_cas(
             (
                 None if available is None else int(available),
                 stock,
-                datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                datetime.now(UTC).isoformat(timespec="seconds"),
                 chat_id,
                 dan,
                 store_id,
@@ -330,7 +316,7 @@ def update_status_cas(
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def add_photo_order(chat_id: int, ref: OrderRef) -> bool:
@@ -388,9 +374,16 @@ def update_photo_order(chat_id: int, ref: OrderRef, status: PhotoOrderStatus, ex
             "  changed_at = CASE WHEN state_code IS ? THEN changed_at ELSE ? END "
             "WHERE chat_id=? AND order_id=? AND location_id=? AND state_code IS ?",
             (
-                status.state_code, status.state_text, status.description, status.store,
-                status.state_code, _now(),
-                chat_id, ref.order_id, ref.location_id, expected,
+                status.state_code,
+                status.state_text,
+                status.description,
+                status.store,
+                status.state_code,
+                _now(),
+                chat_id,
+                ref.order_id,
+                ref.location_id,
+                expected,
             ),
         )
         return cursor.rowcount > 0

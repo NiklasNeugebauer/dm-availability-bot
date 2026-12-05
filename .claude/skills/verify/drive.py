@@ -78,8 +78,10 @@ def send(update: dict, label: str, wait: float) -> list[dict]:
 def show(entry: dict):
     """Print one bot message with its parse mode, link preview setting and buttons."""
     preview = (entry.get("link_preview_options") or {}).get("is_disabled", "-")
-    print(f"--- {entry['method']} chat={entry.get('chat_id')} "
-          f"parse_mode={entry.get('parse_mode', '-')} preview_off={preview}")
+    print(
+        f"--- {entry['method']} chat={entry.get('chat_id')} "
+        f"parse_mode={entry.get('parse_mode', '-')} preview_off={preview}"
+    )
     print(entry["text"])
     markup = entry.get("reply_markup")
     if markup:

@@ -12,8 +12,12 @@ def _temp_db(monkeypatch, tmp_path):
     storage.init_db()
 
 
-def make_tile(store_icon="GREEN", store_text="<linking>Dein dm-Markt</linking> (11)",
-              online_icon="GREEN", online_text="Lieferbar"):
+def make_tile(
+    store_icon="GREEN",
+    store_text="<linking>Dein dm-Markt</linking> (11)",
+    online_icon="GREEN",
+    online_text="Lieferbar",
+):
     """Build a synthetic availability tile as returned by the dm API."""
     return {
         "rows": [

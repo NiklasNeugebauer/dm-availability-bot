@@ -26,9 +26,10 @@ seconds after start, then every `CHECK_INTERVAL_MINUTES`.
 
 ```python
 from drive import say, tap, log, show
-say("/foto 528714-455046")          # command, from chat 7
-say("text with a link", cid=8)      # plain message, another chat
-tap("unfoto:528714-455046:")        # button with this callback data
+
+say("/foto 528714-455046")  # command, from chat 7
+say("text with a link", cid=8)  # plain message, another chat
+tap("unfoto:528714-455046:")  # button with this callback data
 ```
 
 To see a poll-job message, change the stored state in the SQLite database,

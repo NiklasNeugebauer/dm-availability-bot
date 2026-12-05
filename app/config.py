@@ -23,7 +23,9 @@ TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 # dm API endpoints (reverse-engineered from www.dm.de, may change without notice)
 DM_AVAILABILITY_URL = "https://products.dm.de/availability/api/v2/tiles/DE/{dans}"
 DM_PRODUCT_SEARCH_URL = "https://product-search.services.dmtech.com/de/search"
-DM_STORE_BBOX_URL = "https://store-data-service.services.dmtech.com/stores/bbox/{nw_lat},{nw_lon},{se_lat},{se_lon}"
+DM_STORE_BBOX_URL = (
+    "https://store-data-service.services.dmtech.com/stores/bbox/{nw_lat},{nw_lon},{se_lat},{se_lon}"
+)
 DM_STORE_ITEM_URL = "https://store-data-service.services.dmtech.com/stores/item/{store_id}"
 
 PHOTO_ORDER_API_URL = "https://spot.photoprintit.com/spotapi/orderInfo/{path}"
@@ -79,6 +81,4 @@ PHOTO_ORDER_IDLE_DAYS = _env_int("PHOTO_ORDER_IDLE_DAYS", 30)
 MAX_TITLE_CACHE = 1000
 # Optional allowlist of Telegram chat IDs (comma-separated). Empty = open to everyone.
 _allowed = os.environ.get("ALLOWED_CHAT_IDS", "").strip()
-ALLOWED_CHAT_IDS = (
-    frozenset(int(c) for c in _allowed.split(",") if c.strip()) if _allowed else frozenset()
-)
+ALLOWED_CHAT_IDS = frozenset(int(c) for c in _allowed.split(",") if c.strip()) if _allowed else frozenset()

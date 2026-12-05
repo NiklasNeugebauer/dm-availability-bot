@@ -89,14 +89,12 @@ class TestOnCallback:
     async def test_store_valid_adds_store(self):
         update, rec = make_callback_update("store:D357")
         await bot.on_callback(update, make_ctx(HandlerApi(store=STORE)))
-        assert [(r["store_id"], r["store_name"]) for r in storage.get_stores(1)] == [
-            ("D357", STORE.name)
-        ]
+        assert [(r["store_id"], r["store_name"]) for r in storage.get_stores(1)] == [("D357", STORE.name)]
         assert any("Hinzugefügt" in t for t in rec.texts)
 
     async def test_store_second_add_keeps_first(self):
         storage.add_store(1, "D111", "Bochum")
-        update, rec = make_callback_update("store:D357")
+        update, _rec = make_callback_update("store:D357")
         await bot.on_callback(update, make_ctx(HandlerApi(store=STORE)))
         assert {r["store_id"] for r in storage.get_stores(1)} == {"D111", "D357"}
 
@@ -144,13 +142,13 @@ class TestOnCallback:
         storage.add_store(1, "D357", "Herne")
         ctx = make_ctx(HandlerApi(availability={}))
         ctx.application.bot_data["titles"] = {100: "Zahnpasta"}
-        update, rec = make_callback_update("sub:100")
+        update, _rec = make_callback_update("sub:100")
         await bot.on_callback(update, ctx)
         assert storage.has_subscription(1, 100) is True
 
     async def test_sub_invalid_dan_noop(self):
         storage.add_store(1, "D357", "Herne")
-        update, rec = make_callback_update("sub:abc")
+        update, _rec = make_callback_update("sub:abc")
         await bot.on_callback(update, make_ctx(HandlerApi()))
         assert storage.count_subscriptions(1) == 0
 
