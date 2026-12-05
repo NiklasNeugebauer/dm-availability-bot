@@ -119,6 +119,7 @@ class PhotoOrderStatus:
     state_text: str  # dm's own German description of the state
     state_date: str | None  # ISO date of the last state change
     description: str  # what was ordered, e.g. "37x EK-FARBBILD-MATT/AGFA PREMIUM"
+    store: str = ""  # pickup store (or delivery address), e.g. "Marktallee 38, 48165 Münster"
 
 
 def parse_order_status(data: dict) -> PhotoOrderStatus:
@@ -140,11 +141,25 @@ def parse_order_status(data: dict) -> PhotoOrderStatus:
     description = ", ".join(f"{p.get('quantity') or 1}x {p['description']}" for p in positions[:2])
     return PhotoOrderStatus(
         found=True,
+        store=format_store(data.get("deliveryText")),
         state_code=code,
         state_text=(data.get("summaryStateText") or "").strip() or code,
         state_date=data.get("summaryDate"),
         description=description,
     )
+
+
+def format_store(delivery_text) -> str:
+    """dm's multi-line delivery address as one line, without the redundant company name.
+
+    "dm-drogerie markt\\nMarktallee 38\\n48165 Münster" -> "Marktallee 38, 48165 Münster"
+    """
+    if not isinstance(delivery_text, str):
+        return ""
+    lines = [line.strip() for line in delivery_text.splitlines() if line.strip()]
+    if len(lines) > 1 and lines[0].lower().startswith("dm-drogerie"):
+        lines = lines[1:]
+    return ", ".join(lines)
 
 
 def state_icon(state_code: str | None) -> str:

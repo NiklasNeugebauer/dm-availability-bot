@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS photo_orders (
     state_code TEXT,           -- NULL until dm knows the order
     state_text TEXT,
     description TEXT,
+    store TEXT,
     created_at TEXT NOT NULL,
     changed_at TEXT NOT NULL,  -- last state change (or creation)
     PRIMARY KEY (chat_id, order_id, location_id)
@@ -57,6 +58,7 @@ def init_db():
         conn.executescript(SCHEMA)
         with conn:
             _migrate_legacy(conn)
+            _migrate_photo_store(conn)
 
 
 def _migrate_legacy(conn: sqlite3.Connection):
@@ -93,6 +95,13 @@ def _migrate_legacy(conn: sqlite3.Connection):
     conn.execute("DROP TABLE subscriptions")
     conn.execute("ALTER TABLE subscriptions_new RENAME TO subscriptions")
     conn.execute("DROP TABLE chats")
+
+
+def _migrate_photo_store(conn: sqlite3.Connection):
+    """Add photo_orders.store to databases created before it existed."""
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(photo_orders)")}
+    if "store" not in columns:
+        conn.execute("ALTER TABLE photo_orders ADD COLUMN store TEXT")
 
 
 def add_store(chat_id: int, store_id: str, store_name: str) -> bool:
@@ -360,11 +369,11 @@ def update_photo_order(chat_id: int, ref: OrderRef, status: PhotoOrderStatus, ex
     """
     with contextlib.closing(_connect()) as conn, conn:
         cursor = conn.execute(
-            "UPDATE photo_orders SET state_code=?, state_text=?, description=?, "
+            "UPDATE photo_orders SET state_code=?, state_text=?, description=?, store=?, "
             "  changed_at = CASE WHEN state_code IS ? THEN changed_at ELSE ? END "
             "WHERE chat_id=? AND order_id=? AND location_id=? AND state_code IS ?",
             (
-                status.state_code, status.state_text, status.description,
+                status.state_code, status.state_text, status.description, status.store,
                 status.state_code, _now(),
                 chat_id, ref.order_id, ref.location_id, expected,
             ),

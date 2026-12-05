@@ -678,6 +678,8 @@ def photo_order_line(row) -> str:
     if row["state_code"] is None:
         return f"❓ {photo_order_link(ref)} — von dm noch nicht gefunden"
     line = f"{state_icon(row['state_code'])} {photo_order_link(ref)} — {html.escape(row['state_text'] or '')}"
+    if row["store"]:
+        line += f"\n      📍 {html.escape(row['store'])}"
     if row["description"]:
         line += f"\n      <i>{html.escape(row['description'])}</i>"
     return line
@@ -686,6 +688,8 @@ def photo_order_line(row) -> str:
 def photo_status_text(ref: OrderRef, status: PhotoOrderStatus) -> str:
     """An HTML message describing a freshly fetched order state."""
     text = f"{state_icon(status.state_code)} {photo_order_link(ref)}: {html.escape(status.state_text)}"
+    if status.store:
+        text += f"\n📍 {html.escape(status.store)}"
     if status.description:
         text += f"\n<i>{html.escape(status.description)}</i>"
     return text
@@ -776,9 +780,11 @@ async def _add_photo_order(update: Update, context: ContextTypes.DEFAULT_TYPE, c
         return
     if not status.found:
         await reply(
-            f"📸 dm kennt {photo_order_link(ref)} noch nicht. Neue Aufträge erscheinen oft erst nach einigen "
-            f"Stunden — ich schaue regelmäßig nach und gebe nach {PHOTO_ORDER_NOT_FOUND_DAYS} Tagen auf.\n"
-            "Vertippt? Entfernen mit /foto.",
+            f"❓ Zu {photo_order_link(ref)} hat dm nichts gefunden.\n\n"
+            "Entweder ist der Auftrag noch nicht im System angelegt (neue Aufträge erscheinen oft erst "
+            "nach einigen Stunden) oder die Auftragsnummer ist falsch — bitte prüfe sie.\n\n"
+            f"Ich schaue weiter regelmäßig nach und melde mich, sobald er auftaucht. Nach "
+            f"{PHOTO_ORDER_NOT_FOUND_DAYS} Tagen ohne Treffer gebe ich auf. Falsche Nummer? Entfernen mit /foto.",
             **HTML,
         )
         return

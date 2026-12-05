@@ -10,12 +10,13 @@ from telegram.error import Forbidden, TimedOut
 
 from app import bot, storage
 from app.config import OUTAGE_NOTIFY_AFTER_CYCLES
-from app.photo import OrderRef, OrderRefError, parse_order_ref, parse_order_status
+from app.photo import OrderRef, OrderRefError, format_store, parse_order_ref, parse_order_status
 
 # Shape of a real spot API answer (store pickup order, shortened).
 FOUND = {
     "summaryStateCode": "SHIPPED",
     "summaryDate": "2026-12-04",
+    "deliveryText": "dm-drogerie markt\nMarktallee 38\n48165 Münster",
     "summaryStateText": "Dein Auftrag wird in die Filiale geliefert und liegt in den nächsten 1-4 "
     "Werktagen für Dich zur Abholung bereit.",
     "subOrders": [
@@ -91,6 +92,12 @@ class TestParseOrderStatus:
         assert status.found and status.state_code == "SHIPPED"
         assert "Abholung" in status.state_text
         assert status.description == "37x EK-FARBBILD-MATT/AGFA PREMIUM, 1x Negativ-Entwicklung Premium"
+        assert status.store == "Marktallee 38, 48165 Münster"
+
+    def test_store_formatting(self):
+        assert format_store("dm-drogerie markt\nMarktallee 38\n48165 Münster") == "Marktallee 38, 48165 Münster"
+        assert format_store("Max Muster\nWeg 1\n12345 Ort") == "Max Muster, Weg 1, 12345 Ort"
+        assert format_store("") == "" and format_store(None) == ""
 
     def test_not_found(self):
         status = parse_order_status(NOT_FOUND)
@@ -167,6 +174,8 @@ class TestFotoCommand:
         row = storage.list_photo_orders(1)[0]
         assert row["state_code"] == "SHIPPED"
         assert "verfolge" in rec.texts[0] and "Abholung" in rec.texts[0]
+        assert "📍 Marktallee 38, 48165 Münster" in rec.texts[0]
+        assert row["store"] == "Marktallee 38, 48165 Münster"
         assert REF.page_url.replace("&", "&amp;") in rec.texts[0]  # HTML link to dm
         assert rec.kwargs[0]["parse_mode"] == "HTML"
 
@@ -179,7 +188,8 @@ class TestFotoCommand:
         update, rec = make_update()
         await bot.cmd_foto(update, make_ctx(PhotoApi(NOT_FOUND), ["528714-455046"]))
         assert storage.list_photo_orders(1)[0]["state_code"] is None
-        assert "noch nicht" in rec.texts[0]
+        assert "nichts gefunden" in rec.texts[0]
+        assert "noch nicht im System" in rec.texts[0] and "falsch" in rec.texts[0]
 
     async def test_add_finished_order_is_not_tracked(self):
         update, rec = make_update()
@@ -236,6 +246,7 @@ class TestFotoCommand:
         update, rec = make_update()
         await bot.cmd_list(update, make_ctx(PhotoApi(FOUND)))
         assert "Fotoaufträge" in rec.texts[0] and "528714-455046" in rec.texts[0]
+        assert "Marktallee 38" in rec.texts[0]
 
     async def test_check_command_refreshes_photo_orders(self):
         storage.add_photo_order(1, REF)
@@ -282,6 +293,7 @@ class TestPhotoJob:
         ctx = job_ctx(PhotoApi(FOUND))
         await bot.check_all_photo_orders(ctx)
         assert len(ctx.bot.messages) == 1 and "Abholung" in ctx.bot.messages[0][1]
+        assert "📍 Marktallee 38, 48165 Münster" in ctx.bot.messages[0][1]
         assert storage.list_photo_orders(1)[0]["state_code"] == "SHIPPED"
 
     async def test_unchanged_is_silent(self):
@@ -364,3 +376,21 @@ class TestPhotoJob:
         api = PhotoApi(FOUND)
         await bot.check_all_photo_orders(job_ctx(api))
         assert api.calls == []
+
+
+def test_migration_adds_store_column(tmp_path, monkeypatch):
+    import sqlite3
+
+    db = tmp_path / "old.db"
+    with contextlib.closing(sqlite3.connect(db)) as conn:
+        conn.execute(
+            "CREATE TABLE photo_orders (chat_id INTEGER NOT NULL, order_id TEXT NOT NULL, "
+            "location_id TEXT NOT NULL DEFAULT '', state_code TEXT, state_text TEXT, description TEXT, "
+            "created_at TEXT NOT NULL, changed_at TEXT NOT NULL, PRIMARY KEY (chat_id, order_id, location_id))"
+        )
+    monkeypatch.setattr("app.config.DB_PATH", str(db))
+    storage.init_db()
+    storage.init_db()  # idempotent
+    storage.add_photo_order(1, REF)
+    assert storage.update_photo_order(1, REF, parse_order_status(FOUND), expected=None)
+    assert storage.list_photo_orders(1)[0]["store"] == "Marktallee 38, 48165 Münster"
