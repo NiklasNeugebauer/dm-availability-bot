@@ -1,7 +1,25 @@
 """Parse dm photo order references and status responses.
 
 foto.dm.de's order status page reads its data from CEWE's spot API. The
-state codes below come from that page's JavaScript bundle.
+state codes below come from that page's JavaScript bundle, which groups them
+into seven steps. dm doesn't document the codes; the meanings are read from
+their names. "Mail" marks codes the page shows only for postal delivery.
+
+1. Announced: ANNOUNCED, handed in at the store, not at the lab yet.
+2. Received: SUBMITTED, INCOMING, PREPAYMENT, EXTERNAL, SPLITTED.
+   CANCELLED and DROPPED end the order.
+3. In production: PROCESSING, TRANSFERRED, PRODUCED.
+4. Shipped: SHIPPED, RESHIPPED, on the way to the store or to the customer.
+5. Transport, mail only: DELIVERY_DATA_TRANSMITTED, DELIVERY_START,
+   DELIVERY_TRANSIT, DELIVERY_OUT_FOR_DELIVERY, DELIVERY_PICKUP at a parcel
+   shop, DELIVERY_DELAY, DELIVERY_UNDELIVERABLE.
+6. Delivered: DELIVERED, ready for pickup for store orders.
+   RETURN ends the order.
+7. Picked up: PICKED_UP ends the order.
+
+A store order usually runs ANNOUNCED, SUBMITTED, PROCESSING, SHIPPED,
+DELIVERED, PICKED_UP. The page shows step 7 for store orders only once it is
+reached, so dm may never report PICKED_UP for them.
 """
 
 import re

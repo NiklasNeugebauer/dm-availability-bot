@@ -55,6 +55,34 @@ The bot stops tracking an order and tells you in these cases:
   New orders can take a few hours to appear.
 - The status hasn't changed for `PHOTO_ORDER_IDLE_DAYS`, default 30.
 
+#### Photo order states
+
+dm's order status page groups the spot API's state codes into seven steps.
+The bot sends a message on every change of the code, also within a step. The
+message text is dm's own description of the state. dm doesn't document the
+codes, so the meanings below are read from their names.
+
+| Step | Codes | Meaning | Delivery | Icon |
+|------|-------|---------|----------|------|
+| 1. Announced | `ANNOUNCED` | Handed in at the store, not at the lab yet | store | 📝 |
+| 2. Received | `SUBMITTED`, `INCOMING`, `PREPAYMENT`, `EXTERNAL`, `SPLITTED` | Order received, waiting for prepayment, sent to an external lab, or split into parts | both | 📥 |
+| | `CANCELLED`, `DROPPED` | Cancelled. Tracking ends. | both | 🚫 |
+| 3. In production | `PROCESSING`, `TRANSFERRED`, `PRODUCED` | In production, handed to the lab, produced | both | 🖨 |
+| 4. Shipped | `SHIPPED`, `RESHIPPED` | On the way to the store or to you, or shipped again | both | 🚚 |
+| 5. Transport | `DELIVERY_DATA_TRANSMITTED`, `DELIVERY_START`, `DELIVERY_TRANSIT`, `DELIVERY_OUT_FOR_DELIVERY` | With the parcel service, out for delivery | mail | 🚚 |
+| | `DELIVERY_PICKUP` | At a parcel shop | mail | 📦 |
+| | `DELIVERY_DELAY` | Delayed | mail | ⏳ |
+| | `DELIVERY_UNDELIVERABLE` | Undeliverable | mail | ⚠️ |
+| 6. Delivered | `DELIVERED` | Store order: ready for pickup. Mail order: delivered. | both | 🎉 |
+| | `RETURN` | Returned. Tracking ends. | both | ↩️ |
+| 7. Picked up | `PICKED_UP` | Picked up. Tracking ends. | both | ✅ |
+
+A store order usually runs `ANNOUNCED`, `SUBMITTED`, `PROCESSING`, `SHIPPED`,
+`DELIVERED`, `PICKED_UP`. The status page shows step 7 for store orders only
+once it is reached, so dm may never report `PICKED_UP` for them. In that case
+`PHOTO_ORDER_IDLE_DAYS` ends the tracking. An unknown code gets the ℹ️ icon,
+and the bot keeps polling.
+
 ### Failures
 
 If dm fails `OUTAGE_NOTIFY_AFTER_CYCLES` polls in a row, default 3, the bot
