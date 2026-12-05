@@ -9,9 +9,7 @@ class TestStores:
     def test_add_and_get(self):
         assert storage.add_store(1, "D357", "Hauptstraße 241, 44649 Herne") is True
         rows = storage.get_stores(1)
-        assert [(r["store_id"], r["store_name"]) for r in rows] == [
-            ("D357", "Hauptstraße 241, 44649 Herne")
-        ]
+        assert [(r["store_id"], r["store_name"]) for r in rows] == [("D357", "Hauptstraße 241, 44649 Herne")]
 
     def test_add_duplicate(self):
         storage.add_store(1, "D357", "Herne")

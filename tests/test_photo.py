@@ -1,7 +1,7 @@
 """Tests for dm photo order tracking: parsing, storage, handlers and the periodic job."""
 
 import contextlib
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import httpx
@@ -49,7 +49,9 @@ class TestParseOrderRef:
         assert parse_order_ref(LINK) == REF
 
     def test_link_with_location(self):
-        ref = parse_order_ref("https://foto.dm.de/service/auftragsstatus.html#/?orderid=123456&locationid=1234")
+        ref = parse_order_ref(
+            "https://foto.dm.de/service/auftragsstatus.html#/?orderid=123456&locationid=1234"
+        )
         assert ref == OrderRef("123456", "1234")
 
     def test_link_to_other_host_rejected(self):
@@ -67,7 +69,9 @@ class TestParseOrderRef:
     def test_store_000_means_none(self):
         assert parse_order_ref("528714-455046", "000") == REF
 
-    @pytest.mark.parametrize("bad", ["", "abc", "12345", "1234567890123", "123456-12345", "²²²²²²", "٠١٢٣٤٥٦٧"])
+    @pytest.mark.parametrize(
+        "bad", ["", "abc", "12345", "1234567890123", "123456-12345", "²²²²²²", "٠١٢٣٤٥٦٧"]
+    )
     def test_invalid(self, bad):
         with pytest.raises(OrderRefError):
             parse_order_ref(bad)
@@ -94,7 +98,9 @@ class TestParseOrderStatus:
         assert status.store == "Marktallee 38, 48165 Münster"
 
     def test_store_formatting(self):
-        assert format_store("dm-drogerie markt\nMarktallee 38\n48165 Münster") == "Marktallee 38, 48165 Münster"
+        assert (
+            format_store("dm-drogerie markt\nMarktallee 38\n48165 Münster") == "Marktallee 38, 48165 Münster"
+        )
         assert format_store("Max Muster\nWeg 1\n12345 Ort") == "Max Muster, Weg 1, 12345 Ort"
         assert format_store("") == "" and format_store(None) == ""
 
@@ -156,7 +162,9 @@ class Recorder:
 def make_update(text="", chat_id=1):
     rec = Recorder()
     msg = SimpleNamespace(reply_text=rec.reply_text, text=text)
-    return SimpleNamespace(message=msg, effective_message=msg, effective_chat=SimpleNamespace(id=chat_id)), rec
+    return SimpleNamespace(
+        message=msg, effective_message=msg, effective_chat=SimpleNamespace(id=chat_id)
+    ), rec
 
 
 def make_ctx(api, args=None):
@@ -176,7 +184,7 @@ class TestFotoCommand:
         assert rec.kwargs[0]["parse_mode"] == "HTML"
 
     async def test_add_by_link_and_bare_message(self):
-        update, rec = make_update(f"Hier mein Auftrag: {LINK} danke")
+        update, _rec = make_update(f"Hier mein Auftrag: {LINK} danke")
         await bot.on_photo_link(update, make_ctx(PhotoApi(FOUND)))
         assert storage.count_photo_orders(1) == 1
 
@@ -249,7 +257,9 @@ class TestFotoCommand:
 
         cb_rec = Recorder()
         query = SimpleNamespace(
-            data=button.callback_data, answer=cb_rec.answer, edit_message_text=cb_rec.edit_message_text,
+            data=button.callback_data,
+            answer=cb_rec.answer,
+            edit_message_text=cb_rec.edit_message_text,
             message=SimpleNamespace(chat=SimpleNamespace(id=1)),
         )
         await bot.on_callback(SimpleNamespace(callback_query=query), make_ctx(PhotoApi(FOUND)))
@@ -295,7 +305,7 @@ def track(chat_id=1, state=None, ref=REF):
 
 
 def backdate(column, days):
-    ts = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat(timespec="seconds")
+    ts = (datetime.now(UTC) - timedelta(days=days)).isoformat(timespec="seconds")
     with contextlib.closing(storage._connect()) as conn, conn:
         conn.execute(f"UPDATE photo_orders SET {column}=?", (ts,))
 

@@ -1,7 +1,7 @@
 """Tests for transition logic and the periodic check job."""
 
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import httpx
@@ -19,11 +19,11 @@ class TestStaleNote:
         assert stale_note("not-a-date") == ""
 
     def test_recent_is_blank(self):
-        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        now = datetime.now(UTC).isoformat(timespec="seconds")
         assert stale_note(now) == ""
 
     def test_old_shows_days(self):
-        old = (datetime.now(timezone.utc) - timedelta(days=3)).isoformat(timespec="seconds")
+        old = (datetime.now(UTC) - timedelta(days=3)).isoformat(timespec="seconds")
         note = stale_note(old)
         assert "vor 3 Tag" in note
 
@@ -140,10 +140,12 @@ class TestCheckAllSubscriptions:
         storage.update_status(1, 100, "D357", False, 0)  # previously out of stock
         storage.update_status(1, 200, "D357", True, 5)  # previously in stock, unchanged
 
-        api = FakeApi({
-            100: Availability(100, True, 11, True),
-            200: Availability(200, True, 4, True),
-        })
+        api = FakeApi(
+            {
+                100: Availability(100, True, 11, True),
+                200: Availability(200, True, 4, True),
+            }
+        )
         context = make_context(api)
         await check_all_subscriptions(context)
 
@@ -185,10 +187,12 @@ class TestCheckAllSubscriptions:
         storage.add_subscription(2, 100, "A")
         storage.add_subscription(2, 200, "B")
 
-        api = FakeApi({
-            100: Availability(100, True, 1, True),
-            200: Availability(200, True, 1, True),
-        })
+        api = FakeApi(
+            {
+                100: Availability(100, True, 1, True),
+                200: Availability(200, True, 1, True),
+            }
+        )
         await check_all_subscriptions(make_context(api))
 
         assert api.calls == [("D357", [100, 200])]
@@ -299,10 +303,14 @@ class TestCheckAllSubscriptions:
                 self.attempts += 1
                 raise Forbidden("bot was blocked by the user")
 
-        context = make_context(FakeApi({
-            100: Availability(100, True, 3, True),
-            200: Availability(200, True, 1, True),
-        }))
+        context = make_context(
+            FakeApi(
+                {
+                    100: Availability(100, True, 3, True),
+                    200: Availability(200, True, 1, True),
+                }
+            )
+        )
         context.bot = BlockingBot()
         await check_all_subscriptions(context)
 

@@ -174,7 +174,9 @@ def parse_order_status(data: dict) -> PhotoOrderStatus:
     if code == "ERROR":
         return PhotoOrderStatus(False, None, "", "")
     positions = [
-        p for sub in data.get("subOrders") or [] for p in (sub.get("positions") or [])
+        p
+        for sub in data.get("subOrders") or []
+        for p in (sub.get("positions") or [])
         if isinstance(p, dict) and p.get("description")
     ]
     positions.sort(key=lambda p: -(p.get("quantity") or 0))

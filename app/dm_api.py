@@ -13,7 +13,6 @@ from dataclasses import dataclass
 
 import httpx
 
-from app.photo import OrderRef, PhotoOrderStatus, parse_order_status
 from app.config import (
     AVAILABILITY_BATCH_SIZE,
     DM_AVAILABILITY_URL,
@@ -28,6 +27,7 @@ from app.config import (
     SEARCH_PAGE_SIZE,
     USER_AGENT,
 )
+from app.photo import OrderRef, PhotoOrderStatus, parse_order_status
 
 logger = logging.getLogger(__name__)
 

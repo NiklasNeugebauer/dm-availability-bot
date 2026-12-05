@@ -4,7 +4,7 @@ import html
 import logging
 import re
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import httpx
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, LinkPreviewOptions, Update
@@ -101,6 +101,7 @@ def _confirmed_outages(context: ContextTypes.DEFAULT_TYPE) -> dict[str, Outage]:
     outages = context.application.bot_data.get("outages", {})
     return {s: o for s, o in outages.items() if o.failures >= OUTAGE_NOTIFY_AFTER_CYCLES}
 
+
 def _numbered_buttons(prefix: str, action: str, items: list[tuple]) -> list[list[InlineKeyboardButton]]:
     """One full-width '<prefix> <n> · <label>' button per (value, label) item.
 
@@ -124,6 +125,7 @@ def parse_dan(text: str) -> int | None:
         return None
     dan = int(text)
     return dan if 0 < dan < MAX_DAN else None
+
 
 HELP_TEXT = (
     "Ich beobachte Produkte in deinen dm-Märkten und melde mich, wenn ein Produkt wieder "
@@ -188,8 +190,8 @@ def stale_note(updated_at: str | None) -> str:
     except ValueError:
         return ""
     if ts.tzinfo is None:
-        ts = ts.replace(tzinfo=timezone.utc)
-    days = (datetime.now(timezone.utc) - ts).days
+        ts = ts.replace(tzinfo=UTC)
+    days = (datetime.now(UTC) - ts).days
     if days < 1:
         return ""
     return f", zuletzt aktualisiert vor {days} {'Tag' if days == 1 else 'Tagen'}"
@@ -286,7 +288,9 @@ async def cmd_search(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Search dm products and offer a subscribe button for each result."""
     query = " ".join(context.args)
     if not query:
-        await update.message.reply_text("ℹ️ Verwendung: /search <Produkt>, zum Beispiel /search elmex zahnpasta")
+        await update.message.reply_text(
+            "ℹ️ Verwendung: /search <Produkt>, zum Beispiel /search elmex zahnpasta"
+        )
         return
     try:
         products = await get_api(context).search_products(query)
@@ -476,8 +480,11 @@ async def cmd_check(update: Update, context: ContextTypes.DEFAULT_TYPE):
             if current is not None and current.store_available is not None:
                 # CAS on the snapshot value so a concurrent store removal/re-add isn't clobbered.
                 storage.update_status_cas(
-                    chat_id, row["dan"], store["store_id"],
-                    current.store_available, current.store_stock,
+                    chat_id,
+                    row["dan"],
+                    store["store_id"],
+                    current.store_available,
+                    current.store_stock,
                     expected=snapshot.get((store["store_id"], row["dan"])),
                 )
     await update.message.reply_text("\n".join(lines))
@@ -608,8 +615,11 @@ async def check_all_subscriptions(context: ContextTypes.DEFAULT_TYPE):
             if change is None:
                 # Seeding or unchanged: no message to send, so persist immediately.
                 storage.update_status_cas(
-                    row["chat_id"], row["dan"], store_id,
-                    current.store_available, current.store_stock,
+                    row["chat_id"],
+                    row["dan"],
+                    store_id,
+                    current.store_available,
+                    current.store_stock,
                     expected=row["last_available"],
                 )
                 continue
@@ -633,8 +643,11 @@ async def check_all_subscriptions(context: ContextTypes.DEFAULT_TYPE):
                 logger.exception("Failed to notify chat %s", row["chat_id"])
                 continue
             storage.update_status_cas(
-                row["chat_id"], row["dan"], store_id,
-                current.store_available, current.store_stock,
+                row["chat_id"],
+                row["dan"],
+                store_id,
+                current.store_available,
+                current.store_stock,
                 expected=row["last_available"],
             )
     await _report_outages(context, grouped, pruned)
@@ -663,14 +676,18 @@ async def _report_outages(context: ContextTypes.DEFAULT_TYPE, grouped: dict, pru
         if chat_id in failing and chat_id not in warned:
             stores = failing[chat_id]
             reasons = list(dict.fromkeys(stores.values()))
-            text = "\n".join([
-                f"⚠️ Die Verfügbarkeit war {OUTAGE_NOTIFY_AFTER_CYCLES}-mal hintereinander nicht abrufbar.",
-                "Betroffen:",
-                *(f"📍 {store}" for store in stores),
-                f"Grund: {' / '.join(reasons)}",
-                "Bis dahin aktualisiere ich deine Beobachtungen nicht. "
-                "Ich melde mich, sobald der Abruf wieder klappt.",
-            ])
+            text = "\n".join(
+                [
+                    f"⚠️ Die Verfügbarkeit war {OUTAGE_NOTIFY_AFTER_CYCLES}-mal hintereinander nicht abrufbar.",
+                    "Betroffen:",
+                    *(f"📍 {store}" for store in stores),
+                    f"Grund: {' / '.join(reasons)}",
+                    (
+                        "Bis dahin aktualisiere ich deine Beobachtungen nicht. "
+                        "Ich melde mich, sobald der Abruf wieder klappt."
+                    ),
+                ]
+            )
         elif chat_id in warned and chat_id not in unsettled:
             text = "✅ Der Abruf der Verfügbarkeit klappt wieder. Deine Beobachtungen sind aktuell."
         else:
@@ -733,8 +750,8 @@ def _age_days(timestamp: str | None) -> float:
     except ValueError:
         return 0.0
     if ts.tzinfo is None:
-        ts = ts.replace(tzinfo=timezone.utc)
-    return (datetime.now(timezone.utc) - ts).total_seconds() / 86400
+        ts = ts.replace(tzinfo=UTC)
+    return (datetime.now(UTC) - ts).total_seconds() / 86400
 
 
 def minutes(count: int) -> str:
@@ -901,7 +918,9 @@ async def check_all_photo_orders(context: ContextTypes.DEFAULT_TYPE):
             if failures == 1:
                 logger.exception("Photo order check failed for %s", ref.order_id)
             else:
-                logger.warning("Photo order check failed for %s (%d in a row): %s", ref.order_id, failures, exc)
+                logger.warning(
+                    "Photo order check failed for %s (%d in a row): %s", ref.order_id, failures, exc
+                )
             continue
         outages.pop(ref, None)
         for row in rows:
@@ -1000,8 +1019,6 @@ async def on_error(update: object, context: ContextTypes.DEFAULT_TYPE):
     logger.error("Error handling update", exc_info=context.error)
     if isinstance(update, Update) and update.effective_message is not None:
         try:
-            await update.effective_message.reply_text(
-                "⚠️ Etwas ist schiefgelaufen. Bitte versuche es erneut."
-            )
+            await update.effective_message.reply_text("⚠️ Etwas ist schiefgelaufen. Bitte versuche es erneut.")
         except TelegramError:
             pass
