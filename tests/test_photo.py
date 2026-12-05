@@ -220,6 +220,26 @@ class TestFotoCommand:
         assert storage.count_photo_orders(1) == 1
         assert "höchstens" in rec.texts[0]
 
+    async def test_empty_list_says_so(self):
+        update, rec = make_update()
+        await bot.cmd_foto(update, make_ctx(PhotoApi(FOUND)))
+        assert rec.texts[0].startswith("📸 Du verfolgst noch keine Fotoaufträge.")
+        assert "Verwendung" in rec.texts[0]
+
+    @pytest.mark.parametrize("interval, phrase", [(1, "jede Minute"), (30, "alle 30 Minuten")])
+    async def test_unknown_order_names_interval(self, monkeypatch, interval, phrase):
+        monkeypatch.setattr("app.config.CHECK_INTERVAL_MINUTES", interval)
+        update, rec = make_update()
+        await bot.cmd_foto(update, make_ctx(PhotoApi(NOT_FOUND), ["528714-455046"]))
+        assert f"Ich frage {phrase} nach" in rec.texts[0]
+
+    @pytest.mark.parametrize("interval, phrase", [(1, "in 1 Minute"), (30, "in 30 Minuten")])
+    async def test_failed_add_names_retry_time(self, monkeypatch, interval, phrase):
+        monkeypatch.setattr("app.config.CHECK_INTERVAL_MINUTES", interval)
+        update, rec = make_update()
+        await bot.cmd_foto(update, make_ctx(PhotoApi(httpx.ConnectError("down")), ["528714-455046"]))
+        assert f"Ich frage {phrase} wieder nach" in rec.texts[0]
+
     async def test_list_and_remove_button(self):
         storage.add_photo_order(1, REF)
         update, rec = make_update()

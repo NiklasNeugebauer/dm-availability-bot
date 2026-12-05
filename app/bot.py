@@ -737,6 +737,16 @@ def _age_days(timestamp: str | None) -> float:
     return (datetime.now(timezone.utc) - ts).total_seconds() / 86400
 
 
+def minutes(count: int) -> str:
+    """Return a German minute count: "1 Minute" or "30 Minuten"."""
+    return "1 Minute" if count == 1 else f"{count} Minuten"
+
+
+def every_minutes(count: int) -> str:
+    """Return a German interval: "jede Minute" or "alle 30 Minuten"."""
+    return "jede Minute" if count == 1 else f"alle {count} Minuten"
+
+
 FOTO_USAGE = (
     "ℹ️ Verwendung: /foto <Link oder Auftragsnummer> [Marktnummer], zum Beispiel /foto 123456-123456. "
     "Du kannst mir auch den Link zur Auftragsstatus-Seite schicken."
@@ -749,7 +759,7 @@ async def cmd_foto(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not context.args:
         orders = storage.list_photo_orders(chat_id)
         if not orders:
-            await update.message.reply_text(FOTO_USAGE)
+            await update.message.reply_text(f"📸 Du verfolgst noch keine Fotoaufträge.\n\n{FOTO_USAGE}")
             return
         lines = ["📸 Deine Fotoaufträge. Zum Entfernen tippe auf 🗑:", ""]
         lines += [f"{i}. {photo_order_line(row)}" for i, row in enumerate(orders, start=1)]
@@ -804,7 +814,7 @@ async def _add_photo_order(update: Update, context: ContextTypes.DEFAULT_TYPE, c
         await reply(
             f"⚠️ Ich verfolge {photo_order_link(ref)}, konnte den Status aber nicht abrufen. "
             f"{html.escape(error_reason(exc, PHOTO_SERVICE))}\n"
-            f"Ich frage in {config.CHECK_INTERVAL_MINUTES} Minuten wieder nach.",
+            f"Ich frage in {minutes(config.CHECK_INTERVAL_MINUTES)} wieder nach.",
             **HTML,
         )
         return
@@ -813,8 +823,8 @@ async def _add_photo_order(update: Update, context: ContextTypes.DEFAULT_TYPE, c
             f"❓ Zu {photo_order_link(ref)} hat dm nichts gefunden.\n\n"
             "Entweder ist der Auftrag noch nicht im System angelegt, oder die Auftragsnummer ist falsch. "
             "Neue Aufträge erscheinen oft erst nach einigen Stunden. Bitte prüfe die Nummer.\n\n"
-            f"Ich frage alle {config.CHECK_INTERVAL_MINUTES} Minuten nach und melde mich, sobald dm den "
-            f"Auftrag kennt. Nach {PHOTO_ORDER_NOT_FOUND_DAYS} Tagen ohne Treffer höre ich auf. "
+            f"Ich frage {every_minutes(config.CHECK_INTERVAL_MINUTES)} nach und melde mich, sobald dm "
+            f"den Auftrag kennt. Nach {PHOTO_ORDER_NOT_FOUND_DAYS} Tagen ohne Treffer höre ich auf. "
             "Eine falsche Nummer entfernst du mit /foto.",
             **HTML,
         )
